@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
@@ -735,5 +735,67 @@
     renderLegend();
     renderCards();
   </script>
+<script>
+(function () {
+  const SUPABASE_URL = "TEMPEL_PROJECT_URL_DI_SINI";
+  const SUPABASE_ANON_KEY = "sb_publishable__vluO0S56JTkIqH9FBRHaA_zmE-m_fw";
+  const SHEET_ID = "default";
+  const cacheKey = "data_nomborz_blocks_v1";
+
+  async function pullFromSupabase() {
+    if (!SUPABASE_URL || SUPABASE_URL.includes("TEMPEL_")) return null;
+    const url = ${SUPABASE_URL}/rest/v1/sheets?id=eq.&select=blocks;
+    const res = await fetch(url, {
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: Bearer ,
+        "Cache-Control": "no-cache"
+      }
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const rows = await res.json();
+    return rows?.[0]?.blocks ?? null;
+  }
+
+  function defaultRender(blocks) {
+    let box = document.getElementById("admin-live-sync");
+    if (!box) {
+      box = document.createElement("pre");
+      box.id = "admin-live-sync";
+      box.style.cssText = "white-space:pre-wrap;font-family:monospace;padding:12px;border:1px solid #cbd5e1;margin:12px;background:#f8fafc;";
+      document.body.prepend(box);
+    }
+    const lines = [];
+    (blocks || []).forEach((b) => {
+      lines.push(===  |  ===);
+      (b.manage || []).filter(Boolean).forEach((v) => lines.push("管理: " + v));
+      (b.togo || []).filter(Boolean).forEach((v) => lines.push("托号: " + v));
+      lines.push("");
+    });
+    box.textContent = lines.join("\n").trim() || "Menunggu data dari Supabase...";
+  }
+
+  async function syncNow() {
+    try {
+      const blocks = await pullFromSupabase();
+      if (blocks) {
+        try { localStorage.setItem(cacheKey, JSON.stringify(blocks)); } catch (e) {}
+        if (typeof window.renderAdminBlocks === "function") {
+          window.renderAdminBlocks(blocks);
+        } else {
+          defaultRender(blocks);
+        }
+      }
+    } catch (e) {
+      console.warn("Admin sync gagal:", e);
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    syncNow();
+    setInterval(syncNow, 5000);
+  });
+})();
+</script>
 </body>
 </html>
