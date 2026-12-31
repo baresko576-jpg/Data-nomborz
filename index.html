@@ -1,196 +1,162 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Input Nomor Publik</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Data-nomborz Spreadsheet</title>
   <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #eef2f6; color: #0f172a; padding: 16px; }
-    .cards-wrap { max-width: 1520px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
-    .block-card { border: 1.5px solid #0f172a; background: #fff; font-size: 13px; }
-    .block-header { background: #2e8b3c; color: #0f172a; font-weight: 800; font-size: 18px; text-align: center; padding: 6px 8px; border-bottom: 1.5px solid #0f172a; }
-    .adm-label { background: #f6d7d9; border-bottom: 1px solid #94a3b8; padding: 6px 8px; font-weight: 700; font-size: 12.5px; }
-    .sec-title { padding: 5px 8px; font-weight: 700; border-bottom: 1px solid #94a3b8; }
-    .admin-title { background: #f6d7d9; }
-    .toho-title { background: #dce8fa; }
-    .num-row { display: flex; align-items: center; border-bottom: 1px solid #cbd5e1; background: #f6d7d9; }
-    .num-row.toho-row { background: #dce8fa; }
-    .num-row input { width: 100%; border: none; background: transparent; padding: 7px 8px; font-family: Consolas, monospace; font-weight: 700; font-size: 13px; outline: none; }
-    .status { max-width: 1520px; margin: 12px auto 0; font-size: 12px; color: #475569; }
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #f8fafc; color: #0f172a; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    input, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+    button { background: #0f172a; color: #fff; cursor: pointer; }
+    button.secondary { background: #fff; color: #0f172a; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px; }
+    th { background: #e2e8f0; text-align: left; }
+    td input { width: 100%; box-sizing: border-box; border: 0; background: transparent; padding: 4px; }
+    td input:focus { outline: 2px solid #2563eb; background: #eff6ff; }
+    .status { font-size: 13px; color: #334155; }
   </style>
 </head>
 <body>
-  <div class="cards-wrap" id="cardsWrap"></div>
-  <div class="status" id="statusText">Memuat...</div>
+  <div class="bar">
+    <label>Sheet ID: <input id="sheetId" value="default" style="width:140px" /></label>
+    <button id="btnReload" class="secondary" type="button">Muat Ulang</button>
+    <button id="btnAddRow" type="button">+ Baris</button>
+    <button id="btnSave" type="button">Simpan ke Semua Orang</button>
+    <a href="./admin.html" class="secondary" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;text-decoration:none;color:#0f172a;">Buka Admin / TXT</a>
+    <span id="status" class="status">Memuat...</span>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:52px">#</th>
+        <th>Block / ID</th>
+        <th>Judul</th>
+        <th>Manage (pisah koma)</th>
+        <th>Togo (pisah koma)</th>
+        <th style="width:80px">Aksi</th>
+      </tr>
+    </thead>
+    <tbody id="gridBody"></tbody>
+  </table>
 
   <script>
-    // ISI DENGAN URL & ANON KEY SUPABASE ANDA
     const SUPABASE_URL = "https://GANTI-PROJECT-REF.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable__vluO0S56JTkIqH9FBRHaA_zmE-m_fw";
-    const SHEET_ID = "main";
-    const LOCAL_KEY = "cp_vertical_blocks_v18";
 
-    let blocks = [];
-    let saveTimer = null;
+    const sheetInput = document.getElementById("sheetId");
+    const tbody = document.getElementById("gridBody");
+    const statusEl = document.getElementById("status");
+    let rowsData = [];
+    let isEditing = false;
 
-    function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+    const setStatus = (msg) => { statusEl.textContent = msg; };
 
-    function extractNumbersPayload() {
-      return blocks.map(b => ({
-        admins: (b.admins || []).map(r => r.val ?? ""),
-        tohos: (b.tohos || []).map(r => r.val ?? "")
-      }));
+    function headers() {
+      return {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json",
+        "Cache-Control": "no-cache"
+      };
+    }
+
+    function renderGrid() {
+      tbody.innerHTML = "";
+      rowsData.forEach((row, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td><input data-k="id" data-i="${idx}" value="${escapeAttr(row.id ?? "")}"></td>
+          <td><input data-k="title" data-i="${idx}" value="${escapeAttr(row.title ?? "")}"></td>
+          <td><input data-k="manage" data-i="${idx}" value="${escapeAttr((row.manage || []).join(", "))}"></td>
+          <td><input data-k="togo" data-i="${idx}" value="${escapeAttr((row.togo || []).join(", "))}"></td>
+          <td><button type="button" class="secondary" data-del="${idx}">Hapus</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeAttr(v) {
+      return String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    }
+
+    function collectGrid() {
+      const next = rowsData.map((r) => ({ ...r }));
+      tbody.querySelectorAll("input[data-i]").forEach((inp) => {
+        const i = Number(inp.dataset.i);
+        const k = inp.dataset.k;
+        if (!next[i]) return;
+        if (k === "manage" || k === "togo") {
+          next[i][k] = inp.value.split(",").map((s) => s.trim()).filter(Boolean);
+        } else {
+          next[i][k] = inp.value.trim();
+        }
+      });
+      rowsData = next;
+      return rowsData;
     }
 
     async function loadSheet() {
-      if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-        try {
-          const res = await fetch(`${SUPABASE_URL}/rest/v1/sheets?id=eq.${SHEET_ID}&select=blocks`, {
-            headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
-          });
-          const rows = await res.json();
-          if (Array.isArray(rows) && rows[0]?.blocks?.length) {
-            blocks = rows[0].blocks;
-            render();
-            return;
-          }
-        } catch (e) {
-          document.getElementById("statusText").textContent = "Gagal memuat dari Supabase.";
-        }
+      const id = sheetInput.value.trim() || "default";
+      setStatus("Mengambil data terbaru...");
+      try {
+        const url = `${SUPABASE_URL}/rest/v1/sheets?id=eq.${encodeURIComponent(id)}&select=blocks,updated_at`;
+        const res = await fetch(url, { headers: headers() });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        rowsData = Array.isArray(data?.[0]?.blocks) ? data[0].blocks : [];
+        if (!isEditing) renderGrid();
+        setStatus(`Tersinkron (${data?.[0]?.updated_at || "baru"}) • ${rowsData.length} baris`);
+      } catch (err) {
+        setStatus(`Gagal memuat: ${err.message}`);
       }
-      try { blocks = JSON.parse(localStorage.getItem(LOCAL_KEY)) || []; } catch {}
-      render();
     }
 
-    function queueSaveNumbers() {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(blocks));
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(async () => {
-        if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-          document.getElementById("statusText").textContent = "Mode lokal saja (isi SUPABASE_URL & KEY untuk publik).";
-          return;
-        }
-        try {
-          const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/update_sheet_numbers`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: SUPABASE_ANON_KEY,
-              Authorization: `Bearer ${SUPABASE_ANON_KEY}`
-            },
-            body: JSON.stringify({ p_id: SHEET_ID, p_numbers: extractNumbersPayload() })
-          });
-          if (!res.ok) throw new Error(await res.text());
-          document.getElementById("statusText").textContent = "Nomor tersimpan ke cloud: " + new Date().toLocaleTimeString();
-        } catch {
-          document.getElementById("statusText").textContent = "Gagal menyimpan nomor ke cloud.";
-        }
-      }, 250);
+    async function saveSheet() {
+      const id = sheetInput.value.trim() || "default";
+      const blocks = collectGrid();
+      setStatus("Menyimpan ke Supabase...");
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/update_sheet_numbers`, {
+          method: "POST",
+          headers: headers(),
+          body: JSON.stringify({ p_sheet_id: id, p_blocks: blocks })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        isEditing = false;
+        setStatus("Tersimpan untuk semua orang.");
+        await loadSheet();
+      } catch (err) {
+        setStatus(`Gagal simpan: ${err.message}`);
+      }
     }
 
-    function render() {
-      const wrap = document.getElementById("cardsWrap");
-      wrap.innerHTML = blocks.map((b, bIdx) => `
-        <div class="block-card">
-          <div class="block-header">${esc(b.code)}</div>
-          <div class="adm-label">${esc(b.admAtas || b.adm || "")}</div>
-          <div class="sec-title admin-title">管理</div>
-          ${(b.admins || []).map((r, rIdx) => `
-            <div class="num-row">
-              <input type="text" value="${esc(r.val)}" placeholder="Isi nomor..."
-                oninput="blocks[${bIdx}].admins[${rIdx}].val=this.value;queueSaveNumbers()" />
-            </div>
-          `).join("")}
-          <div class="sec-title toho-title">托号</div>
-          ${(b.tohos || []).map((r, rIdx) => `
-            <div class="num-row toho-row">
-              <input type="text" value="${esc(r.val)}" placeholder="Isi nomor..."
-                oninput="blocks[${bIdx}].tohos[${rIdx}].val=this.value;queueSaveNumbers()" />
-            </div>
-          `).join("")}
-        </div>
-      `).join("");
-      document.getElementById("statusText").textContent = "Siap mengisi nomor.";
-    }
+    tbody.addEventListener("focusin", () => { isEditing = true; });
+    tbody.addEventListener("click", (e) => {
+      const del = e.target.closest("[data-del]");
+      if (!del) return;
+      collectGrid();
+      rowsData.splice(Number(del.dataset.del), 1);
+      renderGrid();
+      isEditing = true;
+    });
+
+    document.getElementById("btnAddRow").addEventListener("click", () => {
+      collectGrid();
+      rowsData.push({ id: `B${rowsData.length + 1}`, title: "", manage: [], togo: [] });
+      renderGrid();
+      isEditing = true;
+    });
+
+    document.getElementById("btnReload").addEventListener("click", () => { isEditing = false; loadSheet(); });
+    document.getElementById("btnSave").addEventListener("click", saveSheet);
+    sheetInput.addEventListener("change", () => { isEditing = false; loadSheet(); });
 
     loadSheet();
+    setInterval(() => { if (!isEditing) loadSheet(); }, 5000);
   </script>
-
-<script>
-window.DEFAULT_BLOCKS = [
-{ id: 32, title: "SAMSUNG 31-A32", manage: ["601100002","",""], togo: ["601200001","601200002","601200003","601200004","6012412512521","60124125125234","","",""] },
-{ id: 33, title: "SAMSUNG 31-A33", manage: ["","",""], togo: ["=A7","","","","","","","",""] },
-{ id: 34, title: "SAMSUNG 31-A34", manage: ["","",""], togo: ["","","","","","","","",""] },
-{ id: 35, title: "SAMSUNG 31-A35", manage: ["","",""], togo: ["","","","","","","","",""] },
-{ id: 36, title: "SAMSUNG 31-A36", manage: ["","",""], togo: ["","","","","","","","",""] },
-{ id: 37, title: "SAMSUNG 31-A37", manage: ["","",""], togo: ["","","","","","","","",""] },
-{ id: 38, title: "SAMSUNG 31-A38", manage: ["","",""], togo: ["","","","","","","","",""] },
-{ id: 39, title: "SAMSUNG 31-A39", manage: ["","",""], togo: ["","","","","","","","",""] }
-];
-window.addEventListener("DOMContentLoaded", () => {
-const host = document.getElementById("blocks") || document.getElementById("app") || document.body;
-if (!host || document.querySelector(".block-card")) return;
-
-const storageKey = "data_nomborz_blocks_v1";
-let blocks = window.DEFAULT_BLOCKS;
-try {
-const saved = localStorage.getItem(storageKey);
-if (saved) blocks = JSON.parse(saved);
-} catch (e) {}
-
-const saveBlocks = () => {
-try { localStorage.setItem(storageKey, JSON.stringify(blocks)); } catch (e) {}
-};
-
-const grid = document.createElement("div");
-grid.style.cssText = "display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:12px;padding:16px;font-family:sans-serif;";
-
-blocks.forEach((b, bi) => {
-const card = document.createElement("div");
-card.className = "block-card";
-card.style.cssText = "border:1.5px solid #0f172a;background:#fff;font-size:13px;";
-
-const makeCell = (text, bg, isBold, onBlur) => {
-  const el = document.createElement("div");
-  el.textContent = text || "";
-  el.contentEditable = "true";
-  el.dataset.placeholder = "Isi nomor...";
-  el.style.cssText = `background:${bg};padding:5px 8px;border-bottom:1px solid #e2e8f0;min-height:24px;outline:none;${isBold ? "font-weight:700;" : ""}`;
-  el.addEventListener("blur", () => onBlur(el.textContent.trim()));
-  return el;
-};
-
-const hdr = document.createElement("div");
-hdr.textContent = b.id;
-hdr.style.cssText = "background:#2e7d32;color:#fff;font-weight:700;text-align:center;padding:6px;";
-card.appendChild(hdr);
-
-card.appendChild(makeCell(b.title, "#fde2e4", true, v => { blocks[bi].title = v; saveBlocks(); }));
-
-const mLabel = document.createElement("div");
-mLabel.textContent = "管理";
-mLabel.style.cssText = "background:#f8d7da;padding:4px 8px;border-bottom:1px solid #ddd;font-weight:700;";
-card.appendChild(mLabel);
-
-b.manage.forEach((v, i) => {
-  card.appendChild(makeCell(v, "#fce8ea", false, nv => { blocks[bi].manage[i] = nv; saveBlocks(); }));
-});
-
-const tLabel = document.createElement("div");
-tLabel.textContent = "托号";
-tLabel.style.cssText = "background:#dce8f7;padding:4px 8px;border-bottom:1px solid #ddd;font-weight:700;";
-card.appendChild(tLabel);
-
-b.togo.forEach((v, i) => {
-  card.appendChild(makeCell(v, "#eaf1fb", false, nv => { blocks[bi].togo[i] = nv; saveBlocks(); }));
-});
-
-grid.appendChild(card);
-});
-
-host.appendChild(grid);
-});
-</script>
 </body>
 </html>
