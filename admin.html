@@ -1,0 +1,739 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Control Panel Blok Vertikal & Export TXT</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #eef2f6;
+      color: #0f172a;
+      padding: 14px 16px 28px;
+    }
+    .topbar, .legend-bar {
+      max-width: 1520px;
+      margin: 0 auto 10px;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .legend-title { font-size: 12.5px; font-weight: 700; color: #334155; margin-right: 4px; }
+    .legend-item {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px;
+      border: 1px solid #cbd5e1; border-radius: 999px; background: #f8fafc; font-size: 12px;
+    }
+    .legend-item.active { border-color: #0f172a; box-shadow: 0 0 0 2px rgba(15,23,42,.15); background: #fff; }
+    .legend-item input[type="color"] { width: 22px; height: 22px; border: none; padding: 0; background: transparent; cursor: pointer; }
+    .legend-item input[type="text"] { width: 125px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px 7px; font-size: 12px; background: #fff; }
+    .pick-btn { padding: 2px 8px; font-size: 11px; border-radius: 999px; }
+
+    .filename-wrap { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 220px; }
+    .filename-wrap input {
+      flex: 1; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px;
+      font-family: Consolas, monospace; font-size: 13px;
+    }
+    .ext { font-size: 13px; font-weight: 700; color: #475569; }
+    button, select {
+      border: 1px solid #cbd5e1; background: #fff; color: #0f172a;
+      padding: 7px 11px; border-radius: 6px; font-size: 13px; cursor: pointer; font-weight: 500;
+    }
+    button:hover { background: #e2e8f0; }
+    button.active-btn { background: #0f172a; border-color: #0f172a; color: #fff; }
+    button.primary { background: #188038; border-color: #188038; color: #fff; }
+    button.primary:hover { background: #13682d; }
+    button.danger:hover { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+
+    .layout {
+      max-width: 1520px; margin: 0 auto;
+      display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 14px; align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .layout { grid-template-columns: 1fr; }
+      .preview-stack { position: static !important; height: auto !important; }
+    }
+
+    .cards-wrap {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px; align-content: start;
+    }
+    .block-card { width: 100%; border: 1.5px solid #0f172a; background: #fff; font-size: 13px; }
+    .block-header {
+      background: #2e8b3c; color: #0f172a; font-weight: 800; font-size: 18px;
+      text-align: center; padding: 6px 8px; border-bottom: 1.5px solid #0f172a;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .block-header input {
+      width: 100%; background: transparent; border: none; text-align: center;
+      font-size: 18px; font-weight: 800; color: #0f172a; outline: none;
+    }
+    .cell-tag {
+      font-family: Consolas, monospace; font-size: 10.5px; font-weight: 700;
+      padding: 1px 5px; border-radius: 4px; background: rgba(15,23,42,.12); color: #0f172a;
+      flex-shrink: 0;
+    }
+    .del-card { border: none; background: rgba(255,255,255,.45); padding: 2px 7px; font-size: 12px; border-radius: 4px; flex-shrink: 0; }
+    .adm-box {
+      background: #f6d7d9; border-bottom: 1px solid #94a3b8;
+      padding: 5px 6px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .adm-slot {
+      display: flex; align-items: center; gap: 5px;
+      background: rgba(255,255,255,.65); border: 1px solid rgba(15,23,42,.16);
+      border-radius: 4px; padding: 2px 5px;
+    }
+    .slot-badge {
+      font-size: 10px; font-weight: 700; color: #334155;
+      background: #e2e8f0; border-radius: 3px; padding: 1px 4px; flex-shrink: 0;
+    }
+    .adm-slot input {
+      width: 100%; border: none; background: transparent;
+      padding: 3px 4px; font-weight: 700; font-size: 12px; outline: none; min-width: 0;
+    }
+    .sec-title {
+      padding: 5px 8px; font-weight: 700; border-bottom: 1px solid #94a3b8;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .sec-title.admin-title { background: #f6d7d9; }
+    .sec-title.toho-title { background: #dce8fa; }
+    .mini-add { border: 1px solid rgba(0,0,0,.2); background: rgba(255,255,255,.8); padding: 1px 7px; font-size: 11px; border-radius: 4px; }
+
+    .num-row { display: flex; align-items: center; border-bottom: 1px solid #cbd5e1; background: #f6d7d9; padding-left: 6px; gap: 4px; }
+    .num-row.toho-row { background: #dce8fa; }
+    .num-row input {
+      flex: 1; border: none; background: transparent; padding: 6px 6px;
+      font-family: Consolas, monospace; font-weight: 700; font-size: 13px; outline: none; min-width: 0;
+    }
+    .row-tools { display: flex; align-items: center; padding-right: 2px; flex-shrink: 0; }
+    .row-tools button { border: none; background: transparent; padding: 3px 5px; font-size: 11px; opacity: .85; }
+    .row-tools button:hover { opacity: 1; background: rgba(0,0,0,.08); }
+    .color-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(0,0,0,.35); display: inline-block; vertical-align: middle; }
+
+    .preview-stack {
+      position: sticky; top: 14px;
+      display: grid; grid-template-rows: repeat(3, minmax(220px, 1fr));
+      gap: 12px; height: calc(100vh - 140px); min-height: 700px;
+    }
+    .preview-card {
+      position: relative;
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px;
+      display: flex; flex-direction: column; min-height: 0; gap: 8px;
+    }
+    .preview-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .title-group { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .pencil-btn {
+      border: 1px solid transparent; background: transparent; padding: 2px 6px;
+      font-size: 12px; border-radius: 5px; line-height: 1; color: #475569;
+    }
+    .pencil-btn:hover { background: #e2e8f0; border-color: #cbd5e1; color: #0f172a; }
+    .title-input {
+      border: 1px solid #2563eb; border-radius: 5px; padding: 2px 7px;
+      font-size: 13px; font-weight: 700; color: #0f172a; background: #fff; outline: none;
+      width: 220px;
+    }
+    .preview-actions { display: flex; gap: 6px; }
+    .preview-actions button { padding: 4px 9px; font-size: 11.5px; }
+
+    .formula-popover {
+      display: none;
+      position: absolute;
+      top: 46px;
+      right: 11px;
+      left: 11px;
+      z-index: 20;
+      background: #fff;
+      border: 1.5px solid #0f172a;
+      border-radius: 8px;
+      padding: 8px;
+      box-shadow: 0 10px 25px rgba(15,23,42,.22);
+    }
+    .formula-popover.open { display: block; }
+    .formula-popover textarea {
+      width: 100%; height: 84px; resize: vertical;
+      border: 1px solid #cbd5e1; border-radius: 6px;
+      padding: 6px 8px; font-family: Consolas, monospace; font-size: 12px; background: #f8fafc;
+    }
+    .formula-popover-foot {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 6px; font-size: 11px; color: #475569; gap: 6px;
+    }
+
+    .preview-box {
+      flex: 1; min-height: 0; overflow: auto;
+      background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 10px;
+      font-family: Consolas, "Microsoft YaHei", monospace; font-size: 12.5px;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    @media print {
+      .topbar, .legend-bar, .preview-stack, .mini-add, .del-card, .row-tools, .cell-tag, .pencil-btn { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .layout { display: block; }
+      .cards-wrap { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="filename-wrap">
+      <input id="fileName" type="text" value="nomer-adm-wz30" placeholder="Prefix / catatan nama file" />
+      <span class="ext">.txt</span>
+    </div>
+    <button class="primary" onclick="downloadCombinedTxt()">Unduh TXT Gabungan</button>
+    <button onclick="window.print()">Cetak</button>
+    <button onclick="addBlock()">+ Blok</button>
+    <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px">
+      Jarak:
+      <select id="gapLines" onchange="renderPreviews()">
+        <option value="1">1 baris</option>
+        <option value="2" selected>2 baris</option>
+        <option value="3">3 baris</option>
+      </select>
+    </label>
+    <button class="danger" onclick="resetAll()">Reset</button>
+  </div>
+
+  <div class="legend-bar" id="legendBar"></div>
+
+  <div class="layout">
+    <div class="cards-wrap" id="cardsWrap"></div>
+
+    <div class="preview-stack">
+      <div class="preview-card">
+        <div class="preview-head">
+          <div class="title-group">
+            <strong id="titleAdmin">Preview TXT Atas (管理)</strong>
+            <button class="pencil-btn" title="Edit nama judul & file TXT" onclick="startEditTitle('admin')">✎</button>
+            <span id="metaAdmin" style="font-size:11.5px;color:#64748b"></span>
+          </div>
+          <div class="preview-actions">
+            <button id="btnFormulaAdmin" onclick="toggleFormula('admin')">Rumus</button>
+            <button onclick="copyPart('admins')">Salin</button>
+            <button onclick="downloadPart('admins', 'admin')">Unduh</button>
+          </div>
+        </div>
+        <div class="formula-popover" id="popAdmin">
+          <textarea id="formulaAdmin" oninput="saveAll();renderPreviews()"></textarea>
+          <div class="formula-popover-foot">
+            <span>Pakai =A1, =B2 (persis rumus) atau {adm_atas}, {admins}</span>
+            <button class="pick-btn" onclick="toggleFormula('admin')">Tutup</button>
+          </div>
+        </div>
+        <div class="preview-box" id="previewAdmin"></div>
+      </div>
+
+      <div class="preview-card">
+        <div class="preview-head">
+          <div class="title-group">
+            <strong id="titleToho">Preview TXT Tengah (托号)</strong>
+            <button class="pencil-btn" title="Edit nama judul & file TXT" onclick="startEditTitle('toho')">✎</button>
+            <span id="metaToho" style="font-size:11.5px;color:#64748b"></span>
+          </div>
+          <div class="preview-actions">
+            <button id="btnFormulaToho" onclick="toggleFormula('toho')">Rumus</button>
+            <button onclick="copyPart('tohos')">Salin</button>
+            <button onclick="downloadPart('tohos', 'toho')">Unduh</button>
+          </div>
+        </div>
+        <div class="formula-popover" id="popToho">
+          <textarea id="formulaToho" oninput="saveAll();renderPreviews()"></textarea>
+          <div class="formula-popover-foot">
+            <span>Pakai =A1, =B2 (persis rumus) atau {adm_tengah}, {tohos}</span>
+            <button class="pick-btn" onclick="toggleFormula('toho')">Tutup</button>
+          </div>
+        </div>
+        <div class="preview-box" id="previewToho"></div>
+      </div>
+
+      <div class="preview-card">
+        <div class="preview-head">
+          <div class="title-group">
+            <strong id="titleCombined">Preview TXT Bawah (Gabungan)</strong>
+            <button class="pencil-btn" title="Edit nama judul & file TXT" onclick="startEditTitle('combined')">✎</button>
+            <span id="metaCombined" style="font-size:11.5px;color:#64748b"></span>
+          </div>
+          <div class="preview-actions">
+            <button id="btnFormulaCombined" onclick="toggleFormula('combined')">Rumus</button>
+            <button onclick="copyCombined()">Salin</button>
+            <button onclick="downloadCombinedTxt()">Unduh</button>
+          </div>
+        </div>
+        <div class="formula-popover" id="popCombined">
+          <textarea id="formulaCombined" oninput="saveAll();renderPreviews()"></textarea>
+          <div class="formula-popover-foot">
+            <span>Pakai =A1, =B2 (persis rumus) atau {adm_bawah}, {admins}, {tohos}</span>
+            <button class="pick-btn" onclick="toggleFormula('combined')">Tutup</button>
+          </div>
+        </div>
+        <div class="preview-box" id="previewCombined"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY = "cp_vertical_blocks_v18";
+    const LEGEND_KEY = "cp_vertical_legend_v18";
+    const TPL_KEY = "cp_vertical_tpl_v18";
+    const TITLES_KEY = "cp_vertical_titles_v18";
+
+    const defaultTemplates = () => ({
+      admin: "群名 {adm_atas}\n管理\n{admins}",
+      toho: "群名 {adm_tengah}\n托号\n{tohos}",
+      combined: "群名 {adm_bawah}\n管理\n{admins}\n\n托号\n{tohos}"
+    });
+
+    const defaultTitles = () => ({
+      admin: "Preview TXT Atas (管理)",
+      toho: "Preview TXT Tengah (托号)",
+      combined: "Preview TXT Bawah (Gabungan)"
+    });
+
+    const defaultLegend = () => [
+      { id: "c1", color: "#00e600", note: "Prioritas / Hijau" },
+      { id: "c2", color: "#fde047", note: "Cek ulang" },
+      { id: "c3", color: "#fca5a5", note: "Bermasalah" }
+    ];
+
+    const defaultBlocks = () => [
+      {
+        code: "32",
+        admAtas: "SAMSUNG 31-A32",
+        admTengah: "",
+        admBawah: "",
+        admins: [
+          { val: "601100001", colorId: "" },
+          { val: "601100002", colorId: "c1" },
+          { val: "601100003", colorId: "" },
+          { val: "601100004", colorId: "" }
+        ],
+        tohos: [
+          { val: "601200001", colorId: "" },
+          { val: "601200002", colorId: "" },
+          { val: "601200003", colorId: "" },
+          { val: "601200004", colorId: "" }
+        ]
+      },
+      {
+        code: "33",
+        admAtas: "SAMSUNG 31-A33",
+        admTengah: "",
+        admBawah: "",
+        admins: [{ val: "", colorId: "" }],
+        tohos: [{ val: "=A7", colorId: "" }]
+      }
+    ];
+
+    let legend = loadLegend();
+    let activeColorId = legend[0]?.id || "c1";
+    let blocks = loadBlocks();
+    let tpl = loadTemplates();
+    let titles = loadTitles();
+
+    function loadLegend() {
+      try { const d = JSON.parse(localStorage.getItem(LEGEND_KEY)); if (Array.isArray(d) && d.length) return d; } catch {}
+      return defaultLegend();
+    }
+    function loadBlocks() {
+      try {
+        const d = JSON.parse(localStorage.getItem(KEY));
+        if (Array.isArray(d) && d.length) {
+          return d.map(b => ({
+            code: b.code ?? "",
+            admAtas: b.admAtas ?? b.adm ?? "",
+            admTengah: b.admTengah ?? "",
+            admBawah: b.admBawah ?? "",
+            admins: Array.isArray(b.admins) ? b.admins : [{ val: "", colorId: "" }],
+            tohos: Array.isArray(b.tohos) ? b.tohos : [{ val: "", colorId: "" }]
+          }));
+        }
+      } catch {}
+      return defaultBlocks();
+    }
+    function loadTemplates() {
+      try {
+        const d = JSON.parse(localStorage.getItem(TPL_KEY));
+        if (d && typeof d.admin === "string" && typeof d.toho === "string" && typeof d.combined === "string") return d;
+      } catch {}
+      return defaultTemplates();
+    }
+    function loadTitles() {
+      try {
+        const d = JSON.parse(localStorage.getItem(TITLES_KEY));
+        if (d && typeof d.admin === "string" && typeof d.toho === "string" && typeof d.combined === "string") return d;
+      } catch {}
+      return defaultTitles();
+    }
+    function saveAll() {
+      tpl.admin = document.getElementById("formulaAdmin").value;
+      tpl.toho = document.getElementById("formulaToho").value;
+      tpl.combined = document.getElementById("formulaCombined").value;
+      localStorage.setItem(KEY, JSON.stringify(blocks));
+      localStorage.setItem(LEGEND_KEY, JSON.stringify(legend));
+      localStorage.setItem(TPL_KEY, JSON.stringify(tpl));
+      localStorage.setItem(TITLES_KEY, JSON.stringify(titles));
+      localStorage.setItem(KEY + "_name", document.getElementById("fileName").value);
+    }
+
+    function applyTitleElements() {
+      const map = { admin: "titleAdmin", toho: "titleToho", combined: "titleCombined" };
+      Object.entries(map).forEach(([key, id]) => {
+        const el = document.getElementById(id);
+        if (el && el.tagName === "STRONG") el.textContent = titles[key];
+      });
+    }
+
+    function startEditTitle(key) {
+      const map = { admin: "titleAdmin", toho: "titleToho", combined: "titleCombined" };
+      const el = document.getElementById(map[key]);
+      if (!el || el.tagName !== "STRONG") return;
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "title-input";
+      input.id = el.id;
+      input.value = titles[key];
+
+      const commit = () => {
+        const next = input.value.trim();
+        if (next) titles[key] = next;
+        saveAll();
+        const strong = document.createElement("strong");
+        strong.id = el.id;
+        strong.textContent = titles[key];
+        input.replaceWith(strong);
+      };
+
+      input.addEventListener("blur", commit);
+      input.addEventListener("keydown", e => {
+        if (e.key === "Enter") { e.preventDefault(); commit(); }
+        if (e.key === "Escape") { input.value = titles[key]; commit(); }
+      });
+
+      el.replaceWith(input);
+      input.focus();
+      input.select();
+    }
+
+    const savedName = localStorage.getItem(KEY + "_name");
+    if (savedName !== null) document.getElementById("fileName").value = savedName;
+    document.getElementById("fileName").addEventListener("input", saveAll);
+    document.getElementById("formulaAdmin").value = tpl.admin;
+    document.getElementById("formulaToho").value = tpl.toho;
+    document.getElementById("formulaCombined").value = tpl.combined;
+    applyTitleElements();
+
+    function toggleFormula(which) {
+      const map = {
+        admin: ["popAdmin", "btnFormulaAdmin"],
+        toho: ["popToho", "btnFormulaToho"],
+        combined: ["popCombined", "btnFormulaCombined"]
+      };
+      const [popId, btnId] = map[which] || [];
+      if (!popId) return;
+      const pop = document.getElementById(popId);
+      const btn = document.getElementById(btnId);
+      const isOpen = pop.classList.contains("open");
+      document.querySelectorAll(".formula-popover").forEach(el => el.classList.remove("open"));
+      document.querySelectorAll(".preview-actions button").forEach(el => el.classList.remove("active-btn"));
+      if (!isOpen) {
+        pop.classList.add("open");
+        btn?.classList.add("active-btn");
+        pop.querySelector("textarea")?.focus();
+      }
+    }
+
+    function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+    function getLegendItem(id) { return legend.find(x => x.id === id) || null; }
+
+    function indexToColLetter(idx) {
+      let n = idx, s = "";
+      do {
+        s = String.fromCharCode(65 + (n % 26)) + s;
+        n = Math.floor(n / 26) - 1;
+      } while (n >= 0);
+      return s;
+    }
+
+    function buildCellMap() {
+      const map = new Map();
+      blocks.forEach((b, bIdx) => {
+        const col = indexToColLetter(bIdx);
+        let row = 1;
+        map.set(`${col}${row++}`, () => b.code || "");
+        map.set(`${col}${row++}`, () => b.admAtas || "");
+        map.set(`${col}${row++}`, () => b.admTengah || b.admAtas || "");
+        map.set(`${col}${row++}`, () => b.admBawah || b.admAtas || "");
+        (b.admins || []).forEach(r => map.set(`${col}${row++}`, () => r.val || ""));
+        (b.tohos || []).forEach(r => map.set(`${col}${row++}`, () => r.val || ""));
+      });
+      return map;
+    }
+
+    function getCellValue(ref, seen = new Set()) {
+      const key = String(ref || "").toUpperCase();
+      const getter = buildCellMap().get(key);
+      if (!getter) return "";
+      if (seen.has(key)) return "#CYCLE!";
+      seen.add(key);
+      const val = resolveRaw(getter(), seen);
+      seen.delete(key);
+      return val;
+    }
+
+    function resolveRaw(raw, seen = new Set()) {
+      const text = String(raw || "").trim();
+      if (!text.startsWith("=")) return text;
+      const m = text.slice(1).trim().match(/^([A-Za-z]+)(\d+)$/);
+      if (!m) return text;
+      return getCellValue(`${m[1].toUpperCase()}${m[2]}`, seen);
+    }
+
+    function evalFormulaRefs(str) {
+      return String(str || "").replace(/=([A-Za-z]+)(\d+)/g, (_, col, row) => getCellValue(`${col.toUpperCase()}${row}`));
+    }
+
+    function hasBlockTokens(rawTpl) {
+      return /\{(code|adm|adm_atas|adm_tengah|adm_bawah|admins|tohos|nums)\}/.test(String(rawTpl || ""));
+    }
+
+    function cleanEmptyLines(text) {
+      return String(text || "")
+        .split(/\r?\n/)
+        .map(line => line.trimEnd())
+        .join("\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
+
+    function renderBlockWithTemplate(b, rawTpl, mode) {
+      const template = String(rawTpl || "").replace(/\\n/g, "\n");
+      const codeVal = resolveRaw(b.code || "");
+      const atasVal = resolveRaw(b.admAtas || "");
+      const tengahVal = resolveRaw((b.admTengah || "").trim() ? b.admTengah : (b.admAtas || ""));
+      const bawahVal = resolveRaw((b.admBawah || "").trim() ? b.admBawah : (b.admAtas || ""));
+      const activeAdm = mode === "admin" ? atasVal : mode === "toho" ? tengahVal : bawahVal;
+      const admins = (b.admins || []).map(x => resolveRaw(x.val || "")).filter(Boolean);
+      const tohos = (b.tohos || []).map(x => resolveRaw(x.val || "")).filter(Boolean);
+
+      return cleanEmptyLines(
+        evalFormulaRefs(template)
+          .replace(/\{code\}/g, codeVal)
+          .replace(/\{adm_atas\}/g, atasVal)
+          .replace(/\{adm_tengah\}/g, tengahVal)
+          .replace(/\{adm_bawah\}/g, bawahVal)
+          .replace(/\{adm\}/g, activeAdm)
+          .replace(/\{admins\}/g, admins.join("\n"))
+          .replace(/\{tohos\}/g, tohos.join("\n"))
+          .replace(/\{nums\}/g, [...admins, ...tohos].join("\n"))
+      );
+    }
+
+    function evaluateFormulaOutput(rawTpl, mode) {
+      const tplStr = String(rawTpl || "");
+      if (!tplStr.trim()) return "";
+      if (!hasBlockTokens(tplStr)) {
+        return cleanEmptyLines(evalFormulaRefs(tplStr.replace(/\\n/g, "\n")));
+      }
+      const gapCount = Math.max(1, Number(document.getElementById("gapLines").value) || 2);
+      const gap = "\n".repeat(gapCount);
+      return blocks
+        .map(b => renderBlockWithTemplate(b, tplStr, mode))
+        .filter(Boolean)
+        .join(gap);
+    }
+
+    function buildPartTxt(key) {
+      const mode = key === "admins" ? "admin" : "toho";
+      const tplStr = key === "admins"
+        ? document.getElementById("formulaAdmin").value
+        : document.getElementById("formulaToho").value;
+      return evaluateFormulaOutput(tplStr, mode);
+    }
+
+    function buildCombinedTxt() {
+      const tplStr = document.getElementById("formulaCombined").value;
+      return evaluateFormulaOutput(tplStr, "combined");
+    }
+
+    function renderPreviews() {
+      const admTxt = buildPartTxt("admins");
+      const tohoTxt = buildPartTxt("tohos");
+      const combTxt = buildCombinedTxt();
+      document.getElementById("previewAdmin").textContent = admTxt;
+      document.getElementById("previewToho").textContent = tohoTxt;
+      document.getElementById("previewCombined").textContent = combTxt;
+      document.getElementById("metaAdmin").textContent = `${admTxt.length} kar`;
+      document.getElementById("metaToho").textContent = `${tohoTxt.length} kar`;
+      document.getElementById("metaCombined").textContent = `${combTxt.length} kar`;
+    }
+
+    function renderLegend() {
+      const bar = document.getElementById("legendBar");
+      bar.innerHTML = `<span class="legend-title">Warna & Keterangan:</span>` + legend.map(item => `
+        <div class="legend-item ${item.id === activeColorId ? "active" : ""}">
+          <input type="color" value="${item.color}" title="Ubah warna" oninput="setLegendColor('${item.id}', this.value)" />
+          <input type="text" value="${esc(item.note)}" placeholder="Keterangan warna..." oninput="setLegendNote('${item.id}', this.value)" />
+          <button class="pick-btn" onclick="activeColorId='${item.id}';renderLegend()">Pakai</button>
+          ${legend.length > 1 ? `<button class="pick-btn" title="Hapus warna" onclick="delLegend('${item.id}')">✕</button>` : ""}
+        </div>
+      `).join("") + `<button class="pick-btn" onclick="addLegend()">+ Warna</button>`;
+    }
+
+    function setLegendColor(id, val) { const it = getLegendItem(id); if (it) it.color = val; saveAll(); renderCards(); }
+    function setLegendNote(id, val) { const it = getLegendItem(id); if (it) it.note = val; saveAll(); }
+    function addLegend() { const id = "c" + Date.now().toString(36); legend.push({ id, color: "#93c5fd", note: "Keterangan baru" }); activeColorId = id; saveAll(); renderLegend(); }
+    function delLegend(id) {
+      legend = legend.filter(x => x.id !== id);
+      if (activeColorId === id) activeColorId = legend[0]?.id || "";
+      blocks.forEach(b => {
+        (b.admins || []).forEach(r => { if (r.colorId === id) r.colorId = ""; });
+        (b.tohos || []).forEach(r => { if (r.colorId === id) r.colorId = ""; });
+      });
+      saveAll(); renderLegend(); renderCards();
+    }
+
+    function renderRowList(bIdx, key, cls, colLetter, startRow) {
+      const list = blocks[bIdx][key] || [];
+      return list.map((item, rIdx) => {
+        const ref = `${colLetter}${startRow + rIdx}`;
+        const lg = getLegendItem(item.colorId);
+        const bgStyle = lg ? `style="background:${lg.color}"` : "";
+        const dotColor = lg ? lg.color : "transparent";
+        const titleNote = lg ? `${lg.note} (klik untuk ganti/hapus)` : "Terapkan warna aktif";
+        return `
+          <div class="num-row ${cls}" ${bgStyle}>
+            <span class="cell-tag" title="Referensi rumus: =${ref}">${ref}</span>
+            <input type="text" value="${esc(item.val)}" oninput="blocks[${bIdx}]['${key}'][${rIdx}].val=this.value;saveAll();renderPreviews()" />
+            <div class="row-tools">
+              <button title="${esc(titleNote)}" onclick="cycleColor(${bIdx},'${key}',${rIdx})">
+                <span class="color-dot" style="background:${dotColor}"></span>
+              </button>
+              <button title="Hapus" onclick="delRow(${bIdx},'${key}',${rIdx})">✕</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderCards() {
+      const wrap = document.getElementById("cardsWrap");
+      wrap.innerHTML = blocks.map((b, bIdx) => {
+        const col = indexToColLetter(bIdx);
+        let row = 1;
+        const codeRef = `${col}${row++}`;
+        const atasRef = `${col}${row++}`;
+        const tengahRef = `${col}${row++}`;
+        const bawahRef = `${col}${row++}`;
+        const admStart = row;
+        row += (b.admins || []).length;
+        const tohoStart = row;
+
+        return `
+          <div class="block-card">
+            <div class="block-header">
+              <span class="cell-tag" title="Referensi rumus: =${codeRef}">${codeRef}</span>
+              <input type="text" value="${esc(b.code)}" oninput="blocks[${bIdx}].code=this.value;saveAll();renderPreviews()" />
+              ${blocks.length > 1 ? `<button class="del-card" onclick="delBlock(${bIdx})">✕</button>` : ""}
+            </div>
+            <div class="adm-box">
+              <div class="adm-slot">
+                <span class="cell-tag" title="Referensi rumus: =${atasRef}">${atasRef}</span>
+                <span class="slot-badge">Atas</span>
+                <input type="text" placeholder="Nama TXT Atas..." value="${esc(b.admAtas)}" oninput="blocks[${bIdx}].admAtas=this.value;saveAll();renderPreviews()" />
+              </div>
+              <div class="adm-slot">
+                <span class="cell-tag" title="Referensi rumus: =${tengahRef}">${tengahRef}</span>
+                <span class="slot-badge">Tengah</span>
+                <input type="text" placeholder="Nama TXT Tengah (opsional)..." value="${esc(b.admTengah)}" oninput="blocks[${bIdx}].admTengah=this.value;saveAll();renderPreviews()" />
+              </div>
+              <div class="adm-slot">
+                <span class="cell-tag" title="Referensi rumus: =${bawahRef}">${bawahRef}</span>
+                <span class="slot-badge">Bawah</span>
+                <input type="text" placeholder="Nama TXT Bawah (opsional)..." value="${esc(b.admBawah)}" oninput="blocks[${bIdx}].admBawah=this.value;saveAll();renderPreviews()" />
+              </div>
+            </div>
+            <div class="sec-title admin-title">
+              <span>管理</span>
+              <button class="mini-add" onclick="addRow(${bIdx},'admins')">+ No</button>
+            </div>
+            ${renderRowList(bIdx, "admins", "", col, admStart)}
+            <div class="sec-title toho-title">
+              <span>托号</span>
+              <button class="mini-add" onclick="addRow(${bIdx},'tohos')">+ No</button>
+            </div>
+            ${renderRowList(bIdx, "tohos", "toho-row", col, tohoStart)}
+          </div>
+        `;
+      }).join("");
+      renderPreviews();
+    }
+
+    function cycleColor(bIdx, key, rIdx) {
+      const item = blocks[bIdx][key][rIdx];
+      if (!item.colorId) item.colorId = activeColorId || legend[0]?.id || "";
+      else {
+        const idx = legend.findIndex(x => x.id === item.colorId);
+        item.colorId = (idx >= 0 && idx + 1 < legend.length) ? legend[idx + 1].id : "";
+      }
+      saveAll(); renderCards();
+    }
+
+    function addBlock() {
+      const lastCode = Number(blocks[blocks.length - 1]?.code);
+      const nextCode = Number.isFinite(lastCode) ? String(lastCode + 1) : String(blocks.length + 32);
+      blocks.push({
+        code: nextCode,
+        admAtas: `SAMSUNG 31-A${nextCode}`,
+        admTengah: "",
+        admBawah: "",
+        admins: [{ val: "", colorId: "" }],
+        tohos: [{ val: "", colorId: "" }]
+      });
+      saveAll(); renderCards();
+    }
+    function delBlock(i) { blocks.splice(i, 1); saveAll(); renderCards(); }
+    function addRow(bIdx, key) { blocks[bIdx][key].push({ val: "", colorId: "" }); saveAll(); renderCards(); }
+    function delRow(bIdx, key, rIdx) { blocks[bIdx][key].splice(rIdx, 1); saveAll(); renderCards(); }
+    function resetAll() {
+      if (!confirm("Reset blok, legenda warna, judul, & rumus ke awal?")) return;
+      blocks = defaultBlocks(); legend = defaultLegend(); activeColorId = legend[0].id;
+      tpl = defaultTemplates(); titles = defaultTitles();
+      document.getElementById("formulaAdmin").value = tpl.admin;
+      document.getElementById("formulaToho").value = tpl.toho;
+      document.getElementById("formulaCombined").value = tpl.combined;
+      applyTitleElements();
+      saveAll(); renderLegend(); renderCards();
+    }
+    function safeFileName(raw, fallback) {
+      let clean = String(raw || fallback || "output").trim().replace(/[\\/:*?"<>|]+/g, "_");
+      return clean.replace(/\.txt$/i, "") || "output";
+    }
+    function triggerDownload(text, fileName) {
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+    function downloadPart(key, titleKey) {
+      const name = safeFileName(titles[titleKey], key);
+      triggerDownload(buildPartTxt(key), `${name}.txt`);
+    }
+    function downloadCombinedTxt() {
+      const name = safeFileName(titles.combined, "Gabungan");
+      triggerDownload(buildCombinedTxt(), `${name}.txt`);
+    }
+    function copyPart(key) { navigator.clipboard?.writeText(buildPartTxt(key)); }
+    function copyCombined() { navigator.clipboard?.writeText(buildCombinedTxt()); }
+
+    renderLegend();
+    renderCards();
+  </script>
+</body>
+</html>

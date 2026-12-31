@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Input Nomor Publik</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #eef2f6; color: #0f172a; padding: 16px; }
+    .cards-wrap { max-width: 1520px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+    .block-card { border: 1.5px solid #0f172a; background: #fff; font-size: 13px; }
+    .block-header { background: #2e8b3c; color: #0f172a; font-weight: 800; font-size: 18px; text-align: center; padding: 6px 8px; border-bottom: 1.5px solid #0f172a; }
+    .adm-label { background: #f6d7d9; border-bottom: 1px solid #94a3b8; padding: 6px 8px; font-weight: 700; font-size: 12.5px; }
+    .sec-title { padding: 5px 8px; font-weight: 700; border-bottom: 1px solid #94a3b8; }
+    .admin-title { background: #f6d7d9; }
+    .toho-title { background: #dce8fa; }
+    .num-row { display: flex; align-items: center; border-bottom: 1px solid #cbd5e1; background: #f6d7d9; }
+    .num-row.toho-row { background: #dce8fa; }
+    .num-row input { width: 100%; border: none; background: transparent; padding: 7px 8px; font-family: Consolas, monospace; font-weight: 700; font-size: 13px; outline: none; }
+    .status { max-width: 1520px; margin: 12px auto 0; font-size: 12px; color: #475569; }
+  </style>
+</head>
+<body>
+  <div class="cards-wrap" id="cardsWrap"></div>
+  <div class="status" id="statusText">Memuat...</div>
+
+  <script>
+    // ISI DENGAN URL & ANON KEY SUPABASE ANDA
+    const SUPABASE_URL = "";
+    const SUPABASE_ANON_KEY = "";
+    const SHEET_ID = "main";
+    const LOCAL_KEY = "cp_vertical_blocks_v18";
+
+    let blocks = [];
+    let saveTimer = null;
+
+    function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+
+    function extractNumbersPayload() {
+      return blocks.map(b => ({
+        admins: (b.admins || []).map(r => r.val ?? ""),
+        tohos: (b.tohos || []).map(r => r.val ?? "")
+      }));
+    }
+
+    async function loadSheet() {
+      if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+        try {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/sheets?id=eq.${SHEET_ID}&select=blocks`, {
+            headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+          });
+          const rows = await res.json();
+          if (Array.isArray(rows) && rows[0]?.blocks?.length) {
+            blocks = rows[0].blocks;
+            render();
+            return;
+          }
+        } catch (e) {
+          document.getElementById("statusText").textContent = "Gagal memuat dari Supabase.";
+        }
+      }
+      try { blocks = JSON.parse(localStorage.getItem(LOCAL_KEY)) || []; } catch {}
+      render();
+    }
+
+    function queueSaveNumbers() {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(blocks));
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+          document.getElementById("statusText").textContent = "Mode lokal saja (isi SUPABASE_URL & KEY untuk publik).";
+          return;
+        }
+        try {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/update_sheet_numbers`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+            },
+            body: JSON.stringify({ p_id: SHEET_ID, p_numbers: extractNumbersPayload() })
+          });
+          if (!res.ok) throw new Error(await res.text());
+          document.getElementById("statusText").textContent = "Nomor tersimpan ke cloud: " + new Date().toLocaleTimeString();
+        } catch {
+          document.getElementById("statusText").textContent = "Gagal menyimpan nomor ke cloud.";
+        }
+      }, 250);
+    }
+
+    function render() {
+      const wrap = document.getElementById("cardsWrap");
+      wrap.innerHTML = blocks.map((b, bIdx) => `
+        <div class="block-card">
+          <div class="block-header">${esc(b.code)}</div>
+          <div class="adm-label">${esc(b.admAtas || b.adm || "")}</div>
+          <div class="sec-title admin-title">管理</div>
+          ${(b.admins || []).map((r, rIdx) => `
+            <div class="num-row">
+              <input type="text" value="${esc(r.val)}" placeholder="Isi nomor..."
+                oninput="blocks[${bIdx}].admins[${rIdx}].val=this.value;queueSaveNumbers()" />
+            </div>
+          `).join("")}
+          <div class="sec-title toho-title">托号</div>
+          ${(b.tohos || []).map((r, rIdx) => `
+            <div class="num-row toho-row">
+              <input type="text" value="${esc(r.val)}" placeholder="Isi nomor..."
+                oninput="blocks[${bIdx}].tohos[${rIdx}].val=this.value;queueSaveNumbers()" />
+            </div>
+          `).join("")}
+        </div>
+      `).join("");
+      document.getElementById("statusText").textContent = "Siap mengisi nomor.";
+    }
+
+    loadSheet();
+  </script>
+<script>
+window.DEFAULT_BLOCKS = [
+  { id: 32, title: "SAMSUNG 31-A32", manage: ["601100002","",""], togo: ["601200001","601200002","601200003","601200004","6012412512521","60124125125234","","",""] },
+  { id: 33, title: "SAMSUNG 31-A33", manage: ["","",""], togo: ["=A7","","","","","","","",""] },
+  { id: 34, title: "SAMSUNG 31-A34", manage: ["","",""], togo: ["","","","","","","","",""] },
+  { id: 35, title: "SAMSUNG 31-A35", manage: ["","",""], togo: ["","","","","","","","",""] },
+  { id: 36, title: "SAMSUNG 31-A36", manage: ["","",""], togo: ["","","","","","","","",""] },
+  { id: 37, title: "SAMSUNG 31-A37", manage: ["","",""], togo: ["","","","","","","","",""] },
+  { id: 38, title: "SAMSUNG 31-A38", manage: ["","",""], togo: ["","","","","","","","",""] },
+  { id: 39, title: "SAMSUNG 31-A39", manage: ["","",""], togo: ["","","","","","","","",""] }
+];
+window.addEventListener("DOMContentLoaded", () => {
+  const host = document.getElementById("blocks") || document.getElementById("app") || document.body;
+  if (host && !document.querySelector(".block-card")) {
+    const grid = document.createElement("div");
+    grid.style.cssText = "display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:12px;padding:16px;font-family:sans-serif;";
+    window.DEFAULT_BLOCKS.forEach(b => {
+      const card = document.createElement("div");
+      card.className = "block-card";
+      card.style.cssText = "border:1px solid #888;background:#fff;";
+      const rows = [
+        `<div style="background:#2e7d32;color:#fff;font-weight:700;text-align:center;padding:6px;">${b.id}</div>`,
+        `<div style="background:#fde2e4;font-weight:700;padding:5px 8px;border-bottom:1px solid #ddd;">${b.title}</div>`,
+        `<div style="background:#f8d7da;padding:4px 8px;border-bottom:1px solid #ddd;">管理</div>`,
+        ...b.manage.map(v => `<div style="background:#fce8ea;padding:4px 8px;border-bottom:1px solid #eee;color:${v?'#111':'#888'};">${v||'Isi nomor...'}</div>`),
+        `<div style="background:#dce8f7;font-weight:700;padding:4px 8px;border-bottom:1px solid #ddd;">托号</div>`,
+        ...b.togo.map(v => `<div style="background:#eaf1fb;padding:4px 8px;border-bottom:1px solid #eee;color:${v?'#111':'#888'};">${v||'Isi nomor...'}</div>`)
+      ].join("");
+      card.innerHTML = rows;
+      grid.appendChild(card);
+    });
+    host.appendChild(grid);
+  }
+});
+</script>
+</body>
+</html>
