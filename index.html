@@ -116,39 +116,80 @@
 
     loadSheet();
   </script>
+
 <script>
 window.DEFAULT_BLOCKS = [
-  { id: 32, title: "SAMSUNG 31-A32", manage: ["601100002","",""], togo: ["601200001","601200002","601200003","601200004","6012412512521","60124125125234","","",""] },
-  { id: 33, title: "SAMSUNG 31-A33", manage: ["","",""], togo: ["=A7","","","","","","","",""] },
-  { id: 34, title: "SAMSUNG 31-A34", manage: ["","",""], togo: ["","","","","","","","",""] },
-  { id: 35, title: "SAMSUNG 31-A35", manage: ["","",""], togo: ["","","","","","","","",""] },
-  { id: 36, title: "SAMSUNG 31-A36", manage: ["","",""], togo: ["","","","","","","","",""] },
-  { id: 37, title: "SAMSUNG 31-A37", manage: ["","",""], togo: ["","","","","","","","",""] },
-  { id: 38, title: "SAMSUNG 31-A38", manage: ["","",""], togo: ["","","","","","","","",""] },
-  { id: 39, title: "SAMSUNG 31-A39", manage: ["","",""], togo: ["","","","","","","","",""] }
+{ id: 32, title: "SAMSUNG 31-A32", manage: ["601100002","",""], togo: ["601200001","601200002","601200003","601200004","6012412512521","60124125125234","","",""] },
+{ id: 33, title: "SAMSUNG 31-A33", manage: ["","",""], togo: ["=A7","","","","","","","",""] },
+{ id: 34, title: "SAMSUNG 31-A34", manage: ["","",""], togo: ["","","","","","","","",""] },
+{ id: 35, title: "SAMSUNG 31-A35", manage: ["","",""], togo: ["","","","","","","","",""] },
+{ id: 36, title: "SAMSUNG 31-A36", manage: ["","",""], togo: ["","","","","","","","",""] },
+{ id: 37, title: "SAMSUNG 31-A37", manage: ["","",""], togo: ["","","","","","","","",""] },
+{ id: 38, title: "SAMSUNG 31-A38", manage: ["","",""], togo: ["","","","","","","","",""] },
+{ id: 39, title: "SAMSUNG 31-A39", manage: ["","",""], togo: ["","","","","","","","",""] }
 ];
 window.addEventListener("DOMContentLoaded", () => {
-  const host = document.getElementById("blocks") || document.getElementById("app") || document.body;
-  if (host && !document.querySelector(".block-card")) {
-    const grid = document.createElement("div");
-    grid.style.cssText = "display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:12px;padding:16px;font-family:sans-serif;";
-    window.DEFAULT_BLOCKS.forEach(b => {
-      const card = document.createElement("div");
-      card.className = "block-card";
-      card.style.cssText = "border:1px solid #888;background:#fff;";
-      const rows = [
-        `<div style="background:#2e7d32;color:#fff;font-weight:700;text-align:center;padding:6px;">${b.id}</div>`,
-        `<div style="background:#fde2e4;font-weight:700;padding:5px 8px;border-bottom:1px solid #ddd;">${b.title}</div>`,
-        `<div style="background:#f8d7da;padding:4px 8px;border-bottom:1px solid #ddd;">管理</div>`,
-        ...b.manage.map(v => `<div style="background:#fce8ea;padding:4px 8px;border-bottom:1px solid #eee;color:${v?'#111':'#888'};">${v||'Isi nomor...'}</div>`),
-        `<div style="background:#dce8f7;font-weight:700;padding:4px 8px;border-bottom:1px solid #ddd;">托号</div>`,
-        ...b.togo.map(v => `<div style="background:#eaf1fb;padding:4px 8px;border-bottom:1px solid #eee;color:${v?'#111':'#888'};">${v||'Isi nomor...'}</div>`)
-      ].join("");
-      card.innerHTML = rows;
-      grid.appendChild(card);
-    });
-    host.appendChild(grid);
-  }
+const host = document.getElementById("blocks") || document.getElementById("app") || document.body;
+if (!host || document.querySelector(".block-card")) return;
+
+const storageKey = "data_nomborz_blocks_v1";
+let blocks = window.DEFAULT_BLOCKS;
+try {
+const saved = localStorage.getItem(storageKey);
+if (saved) blocks = JSON.parse(saved);
+} catch (e) {}
+
+const saveBlocks = () => {
+try { localStorage.setItem(storageKey, JSON.stringify(blocks)); } catch (e) {}
+};
+
+const grid = document.createElement("div");
+grid.style.cssText = "display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:12px;padding:16px;font-family:sans-serif;";
+
+blocks.forEach((b, bi) => {
+const card = document.createElement("div");
+card.className = "block-card";
+card.style.cssText = "border:1.5px solid #0f172a;background:#fff;font-size:13px;";
+
+const makeCell = (text, bg, isBold, onBlur) => {
+  const el = document.createElement("div");
+  el.textContent = text || "";
+  el.contentEditable = "true";
+  el.dataset.placeholder = "Isi nomor...";
+  el.style.cssText = `background:${bg};padding:5px 8px;border-bottom:1px solid #e2e8f0;min-height:24px;outline:none;${isBold ? "font-weight:700;" : ""}`;
+  el.addEventListener("blur", () => onBlur(el.textContent.trim()));
+  return el;
+};
+
+const hdr = document.createElement("div");
+hdr.textContent = b.id;
+hdr.style.cssText = "background:#2e7d32;color:#fff;font-weight:700;text-align:center;padding:6px;";
+card.appendChild(hdr);
+
+card.appendChild(makeCell(b.title, "#fde2e4", true, v => { blocks[bi].title = v; saveBlocks(); }));
+
+const mLabel = document.createElement("div");
+mLabel.textContent = "管理";
+mLabel.style.cssText = "background:#f8d7da;padding:4px 8px;border-bottom:1px solid #ddd;font-weight:700;";
+card.appendChild(mLabel);
+
+b.manage.forEach((v, i) => {
+  card.appendChild(makeCell(v, "#fce8ea", false, nv => { blocks[bi].manage[i] = nv; saveBlocks(); }));
+});
+
+const tLabel = document.createElement("div");
+tLabel.textContent = "托号";
+tLabel.style.cssText = "background:#dce8f7;padding:4px 8px;border-bottom:1px solid #ddd;font-weight:700;";
+card.appendChild(tLabel);
+
+b.togo.forEach((v, i) => {
+  card.appendChild(makeCell(v, "#eaf1fb", false, nv => { blocks[bi].togo[i] = nv; saveBlocks(); }));
+});
+
+grid.appendChild(card);
+});
+
+host.appendChild(grid);
 });
 </script>
 </body>
