@@ -101,6 +101,10 @@
 
     async function loadSheet() {
       const id = sheetInput.value.trim() || "default";
+      if (!SUPABASE_URL || SUPABASE_URL.includes("GANTI-PROJECT-REF")) {
+        setStatus("SUPABASE_URL belum diisi.");
+        return;
+      }
       setStatus("Mengambil data terbaru...");
       try {
         const url = `${SUPABASE_URL}/rest/v1/sheets?id=eq.${encodeURIComponent(id)}&select=blocks,updated_at`;
